@@ -1,0 +1,15 @@
+@router.get("/dashboard/{user_id}") 
+async def get_dashboard(user_id: int, db: Session = Depends(get_db)): 
+    user = db.query(User).filter(User.id == user_id).first() 
+    current_month = datetime.now().month 
+    expenses = db.query(Expense).filter(Expense.user_id == user_id, func.extract('month', Expense.date) == current_month).all() 
+    total = sum(e.amount for e in expenses) 
+    categories = {} 
+    for e in expenses: 
+        categories[e.category] = categories.get(e.category, 0) + e.amount 
+    return { 
+        "monthly_income": user.monthly_income if user else 0, 
+        "total_expenses": total, 
+        "savings": (user.monthly_income if user else 0) - total, 
+        "categories": categories, 
+        "recent_expenses": [{"description": e.description, "amount": e.amount, "category": e.category, "date": e.date.strftime('%%Y-%%m-%%d')} for e in expenses[-5:]] 
